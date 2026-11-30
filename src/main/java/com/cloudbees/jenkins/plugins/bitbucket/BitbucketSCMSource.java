@@ -227,6 +227,13 @@ public class BitbucketSCMSource extends SCMSource {
      */
     @CheckForNull
     private transient List<BitbucketHref> mirrorCloneLinks = null;
+    /**
+     * The cache of the key of the project that contains the repository. Refreshed whenever the repository
+     * is fetched anyway (save, indexing, clone links), so a repository moved to another project is
+     * picked up at the next scan.
+     */
+    @CheckForNull
+    private transient volatile String projectKey = null;
 
     /**
      * Constructor.
@@ -341,6 +348,7 @@ public class BitbucketSCMSource extends SCMSource {
 
     private void gatherPrimaryCloneLinks(@NonNull BitbucketApi apiClient) throws IOException {
         BitbucketRepository r = apiClient.getRepository();
+        setProjectKey(r);
         Map<String, List<BitbucketHref>> links = r.getLinks();
         if (links != null && links.containsKey("clone")) {
             setPrimaryCloneLinks(links.get("clone"));
@@ -824,16 +832,23 @@ public class BitbucketSCMSource extends SCMSource {
     @CheckForNull
     @Restricted(ProtectedExternally.class)
     protected String getProjectKey() {
-        String projectKey = null;
-        try {
-            BitbucketProject project = buildBitbucketClient().getRepository().getProject();
-            if (project != null) {
-                projectKey = project.getKey();
+        if (projectKey == null) {
+            // build() runs for every checkout of `scm` (once per stage in a pipeline that uses several
+            // agents), so fetch the repository only when no earlier call has cached the key
+            try {
+                setProjectKey(buildBitbucketClient().getRepository());
+            } catch (IOException e) {
+                LOGGER.severe("Failure getting the project key of repository " + getRepository() + " : " + e.getMessage());
             }
-        } catch (IOException e) {
-            LOGGER.severe("Failure getting the project key of repository " + getRepository() + " : " + e.getMessage());
         }
         return projectKey;
+    }
+
+    private void setProjectKey(@NonNull BitbucketRepository repo) {
+        BitbucketProject project = repo.getProject();
+        if (project != null) {
+            projectKey = project.getKey();
+        }
     }
 
     private void setPrimaryCloneLinks(List<BitbucketHref> links) {
@@ -1118,6 +1133,7 @@ public class BitbucketSCMSource extends SCMSource {
     private void initPrimaryCloneLinks(BitbucketApi bitbucket) {
         try {
             BitbucketRepository r = bitbucket.getRepository();
+            setProjectKey(r);
             List<BitbucketHref> cloneLinks = r.getCloneLinks();
             if (cloneLinks.isEmpty()) {
                 throw new IllegalStateException("There is no clone links");
