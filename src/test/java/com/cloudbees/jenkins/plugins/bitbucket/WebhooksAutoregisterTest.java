@@ -31,7 +31,6 @@ import com.cloudbees.jenkins.plugins.bitbucket.hooks.WebhookAutoRegisterListener
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketCloudEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.cloud.CloudWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.cloud.CloudWebhookManager;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.plugin.PluginWebhookManager;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.server.ServerWebhookManager;
 import com.cloudbees.jenkins.plugins.bitbucket.test.util.HookProcessorTestUtil;
 import com.cloudbees.jenkins.plugins.bitbucket.trait.WebhookRegistrationTrait;
@@ -54,8 +53,7 @@ class WebhooksAutoregisterTest {
         BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
         RingBufferLogHandler log = HookProcessorTestUtil.createJULTestHandler(WebhookAutoRegisterListener.class,
                 CloudWebhookManager.class,
-                ServerWebhookManager.class,
-                PluginWebhookManager.class);
+                ServerWebhookManager.class);
 
         MockMultiBranchProjectImpl p = rule.jenkins.createProject(MockMultiBranchProjectImpl.class, "test");
         BitbucketSCMSource source = new BitbucketSCMSource("amuniz", "test-repos");
@@ -80,8 +78,7 @@ class WebhooksAutoregisterTest {
         BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
         RingBufferLogHandler log = HookProcessorTestUtil.createJULTestHandler(WebhookAutoRegisterListener.class,
                 CloudWebhookManager.class,
-                ServerWebhookManager.class,
-                PluginWebhookManager.class);
+                ServerWebhookManager.class);
 
         BitbucketEndpointConfiguration.get().setEndpoints(List.of(new BitbucketCloudEndpoint(false, 0, 0, new CloudWebhookConfiguration(true, "dummy"))));
 

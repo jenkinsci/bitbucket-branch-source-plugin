@@ -26,7 +26,6 @@ package com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.api.endpoint.BitbucketEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.cloud.CloudWebhookConfiguration;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.plugin.PluginWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.server.ServerWebhookConfiguration;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
@@ -82,8 +81,6 @@ public abstract class AbstractBitbucketEndpoint implements BitbucketEndpoint {
             webhook = new CloudWebhookConfiguration(manageHooks, credentialsId);
         } else if (webhook instanceof ServerWebhookConfiguration) {
             webhook = new ServerWebhookConfiguration(manageHooks, credentialsId);
-        } else if (webhook instanceof PluginWebhookConfiguration) {
-            webhook = new PluginWebhookConfiguration(manageHooks, credentialsId);
         } else {
             throw new UnsupportedOperationException("This method does not support webhook of type " + webhook.getClass().getName());
         }
@@ -102,8 +99,6 @@ public abstract class AbstractBitbucketEndpoint implements BitbucketEndpoint {
             jenkinsURL = cloud.getEndpointJenkinsRootURL();
         } else if (webhook instanceof ServerWebhookConfiguration server) {
             jenkinsURL = server.getEndpointJenkinsRootURL();
-        } else if (webhook instanceof PluginWebhookConfiguration plugin) {
-            jenkinsURL = plugin.getEndpointJenkinsRootURL();
         } else {
             throw new UnsupportedOperationException("This method does not support webhook of type " + webhook.getClass().getName());
         }
@@ -121,8 +116,6 @@ public abstract class AbstractBitbucketEndpoint implements BitbucketEndpoint {
             return cloud.isManageHooks();
         } else if (webhook instanceof ServerWebhookConfiguration server) {
             return server.isManageHooks();
-        } else if (webhook instanceof PluginWebhookConfiguration plugin) {
-            return plugin.isManageHooks();
         } else {
             throw new UnsupportedOperationException("This deprecated method does not support webhook of type " + webhook.getClass().getName());
         }
@@ -140,8 +133,6 @@ public abstract class AbstractBitbucketEndpoint implements BitbucketEndpoint {
             return cloud.getCredentialsId();
         } else if (webhook instanceof ServerWebhookConfiguration server) {
             return server.getCredentialsId();
-        } else if (webhook instanceof PluginWebhookConfiguration plugin) {
-            return plugin.getCredentialsId();
         } else {
             throw new UnsupportedOperationException("This deprecated method does not support webhook of type " + webhook.getClass().getName());
         }
@@ -153,9 +144,6 @@ public abstract class AbstractBitbucketEndpoint implements BitbucketEndpoint {
             if ("NATIVE".equals(webhookImplementation)) {
                 webhook = new ServerWebhookConfiguration(manageHooks, credentialsId, enableHookSignature, hookSignatureCredentialsId);
                 ((ServerWebhookConfiguration) webhook).setEndpointJenkinsRootURL(bitbucketJenkinsRootUrl);
-            } else if ("PLUGIN".equals(webhookImplementation)) {
-                webhook = new PluginWebhookConfiguration(manageHooks, credentialsId);
-                ((PluginWebhookConfiguration) webhook).setEndpointJenkinsRootURL(bitbucketJenkinsRootUrl);
             } else {
                 webhook = new CloudWebhookConfiguration(manageHooks, credentialsId, enableHookSignature, hookSignatureCredentialsId);
                 ((CloudWebhookConfiguration) webhook).setEndpointJenkinsRootURL(bitbucketJenkinsRootUrl);

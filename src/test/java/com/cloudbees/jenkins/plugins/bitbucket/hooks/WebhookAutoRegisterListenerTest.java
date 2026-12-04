@@ -31,15 +31,11 @@ import com.cloudbees.jenkins.plugins.bitbucket.endpoints.BitbucketEndpointConfig
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.AbstractBitbucketEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketServerEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.util.JsonParser;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.plugin.PluginWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.server.ServerWebhookConfiguration;
-import com.cloudbees.jenkins.plugins.bitbucket.server.client.repository.BitbucketPluginWebhook;
 import com.cloudbees.jenkins.plugins.bitbucket.server.client.repository.BitbucketServerWebhook;
 import com.cloudbees.jenkins.plugins.bitbucket.test.util.BitbucketTestUtil;
 import hudson.model.TaskListener;
 import java.io.IOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import jenkins.scm.api.SCMSource;
 import jenkins.scm.api.SCMSourceCriteria;
@@ -105,52 +101,6 @@ class WebhookAutoRegisterListenerTest {
             .satisfies(put -> {
                 BitbucketServerWebhook message = JsonParser.toJava(put.getEntity().getContent(), BitbucketServerWebhook.class);
                 assertThat(message.getSecret()).isEqualTo("password");
-            });
-    }
-
-    @SuppressWarnings("deprecation")
-    @Test
-    void test_do_not_update_plugin_hook_if_no_changes() throws Exception {
-        String serverURL = "http://localhost:7990/bitbucket";
-        BitbucketApi client = BitbucketIntegrationClientFactory.getClient(serverURL , "amuniz", "test-repos");
-        BitbucketMockApiFactory.add(serverURL, client);
-
-        PluginWebhookConfiguration webhook = new PluginWebhookConfiguration(true, "dummyId");
-        webhook.setEndpointJenkinsRootURL("https://jenkins.example.com/");
-        AbstractBitbucketEndpoint endpoint = new BitbucketServerEndpoint("datacenter", serverURL, webhook);
-
-        BitbucketSCMSource scmSource = new BitbucketSCMSource("amuniz", "test-repos");
-        scmSource.setServerUrl(serverURL);
-
-        sut.registerHook(scmSource, endpoint);
-        HttpRequest request = BitbucketTestUtil.extractRequest(client);
-        assertThat(request).isNotNull()
-            .isNotInstanceOf(HttpPut.class);
-    }
-
-    @SuppressWarnings("deprecation")
-    @Test
-    void test_update_plugin_hook_when_serverURL_is_changed() throws Exception {
-        String serverURL = "http://myserver:7990";
-        BitbucketApi client = BitbucketIntegrationClientFactory.getClient(serverURL , "amuniz", "test-repos");
-        BitbucketMockApiFactory.add(serverURL, client);
-
-        PluginWebhookConfiguration webhook = new PluginWebhookConfiguration(true, "dummyId");
-        webhook.setEndpointJenkinsRootURL("https://jenkins.example.com/");
-        AbstractBitbucketEndpoint endpoint = new BitbucketServerEndpoint("datacenter", serverURL, webhook);
-
-        BitbucketSCMSource scmSource = new BitbucketSCMSource("amuniz", "test-repos");
-        scmSource.setServerUrl(serverURL);
-
-        sut.registerHook(scmSource, endpoint);
-        HttpRequest request = BitbucketTestUtil.extractRequest(client);
-        assertThat(request).isNotNull()
-            .isInstanceOf(HttpPut.class)
-            .asInstanceOf(InstanceOfAssertFactories.type(HttpPut.class))
-            .satisfies(put -> {
-                BitbucketPluginWebhook message = JsonParser.toJava(put.getEntity().getContent(), BitbucketPluginWebhook.class);
-                String callbackURL = URLDecoder.decode(message.getUrl(), StandardCharsets.UTF_8);
-                assertThat(callbackURL).endsWith(serverURL);
             });
     }
 
