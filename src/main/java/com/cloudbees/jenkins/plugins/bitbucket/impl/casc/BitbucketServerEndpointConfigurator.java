@@ -25,7 +25,6 @@ package com.cloudbees.jenkins.plugins.bitbucket.impl.casc;
 
 import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketServerEndpoint;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.plugin.PluginWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.server.ServerWebhookConfiguration;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import io.jenkins.plugins.casc.ConfigurationAsCode;
@@ -75,7 +74,7 @@ public class BitbucketServerEndpointConfigurator extends DataBoundConfigurator<B
             mapping.remove("serverVersion");
         }
         BitbucketWebhookConfiguration webhook = getWebhook(mapping, context);
-        BitbucketServerEndpoint endpoint = new BitbucketServerEndpoint(displayName, serverURL, webhook );
+        BitbucketServerEndpoint endpoint = new BitbucketServerEndpoint(displayName, serverURL, webhook);
         if (serverVersion != null) {
             endpoint.setServerVersion(serverVersion);
         }
@@ -91,7 +90,6 @@ public class BitbucketServerEndpointConfigurator extends DataBoundConfigurator<B
         return endpoint;
     }
 
-    @SuppressWarnings("deprecation")
     private BitbucketWebhookConfiguration getWebhook(@NonNull Mapping mapping, @NonNull ConfigurationContext context) {
         final Configurator<String> stringConfigurator = context.lookupOrFail(String.class);
         final Configurator<Boolean> boolConfigurator = context.lookupOrFail(Boolean.class);
@@ -120,21 +118,11 @@ public class BitbucketServerEndpointConfigurator extends DataBoundConfigurator<B
             hookSignatureCredentialsId = stringConfigurator.configure(mapping.get("hookSignatureCredentialsId"), context);
             mapping.remove("hookSignatureCredentialsId");
         }
-        String webhookImplementation = null;
         if (mapping.containsKey("webhookImplementation")) {
             logger.warning("webhookImplementation is deprecated, replace from your CasC definition with the appropriate webhook definition.");
-            webhookImplementation = stringConfigurator.configure(mapping.get("webhookImplementation"), context);
             mapping.remove("webhookImplementation");
         }
-        BitbucketWebhookConfiguration webhook;
-        if ("NATIVE".equals(webhookImplementation)) {
-            webhook = new ServerWebhookConfiguration(manageHooks, credentialsId, enableHookSignature, hookSignatureCredentialsId);
-        } else {
-            // old default was plugin
-            webhook = new PluginWebhookConfiguration(manageHooks, credentialsId);
-            logger.warning("Plugin webhook is deprecated, it has been replaced by the bitbucket-webhooks-plugin, documentation available at https://github.com/jenkinsci/bitbucket-webhooks-plugin.");
-        }
-        return webhook;
+        return new ServerWebhookConfiguration(manageHooks, credentialsId, enableHookSignature, hookSignatureCredentialsId);
     }
 
 }

@@ -29,7 +29,6 @@ import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketCloudEndpo
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketServerEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.Messages;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.cloud.CloudWebhookConfiguration;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.plugin.PluginWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.server.ServerWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.server.BitbucketServerVersion;
 import com.cloudbees.plugins.credentials.Credentials;
@@ -72,12 +71,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class BitbucketEndpointConfigurationTest {
 
     private static JenkinsRule r;
-
-    @BeforeAll
-    static void enableManagePermission() {
-        // TODO remove when baseline contains https://github.com/jenkinsci/jenkins/pull/23873
-        Jenkins.MANAGE.setEnabled(true);
-    }
 
     @BeforeAll
     static void init(JenkinsRule rule) {
@@ -695,7 +688,7 @@ class BitbucketEndpointConfigurationTest {
 
         BitbucketEndpointConfiguration instance = BitbucketEndpointConfiguration.get();
 
-        assertThat(instance.getEndpoints()).hasSize(7);
+        assertThat(instance.getEndpoints()).hasSize(5);
 
         assertThat(instance.getEndpoints()).element(0)
             .isInstanceOfSatisfying(BitbucketCloudEndpoint.class, endpoint -> {
@@ -706,23 +699,6 @@ class BitbucketEndpointConfigurationTest {
                 assertThat(endpoint.isEnableCache()).isTrue();
                 assertThat(endpoint.getTeamCacheDuration()).isEqualTo(1);
                 assertThat(endpoint.getRepositoriesCacheDuration()).isEqualTo(2);
-            });
-
-        // test that set credentials, before enabling the corresponding management, will result null
-        assertThat(instance.getEndpoints()).element(1)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                endpoint = (BitbucketServerEndpoint) instance.getEndpoints().get(1);
-                assertThat(endpoint.getDisplayName()).isEqualTo("Example Inc");
-                assertThat(endpoint.getServerURL()).isEqualTo("https://bitbucket.example.com");
-                assertThat(endpoint.isManageHooks()).isTrue();
-                assertThat(endpoint.getCredentialsId()).isEqualTo("second");
-                assertThat(endpoint.getWebhook())
-                    .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                        assertThat(webhook.getEndpointJenkinsRootURL()).isNull();
-                        assertThat(webhook.isManageHooks()).isTrue();
-                        assertThat(webhook.getCredentialsId()).isEqualTo("second");
-                    });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
             });
 
         assertThat(instance.getEndpoints()).element(2)
@@ -759,51 +735,6 @@ class BitbucketEndpointConfigurationTest {
                 assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
             });
 
-
-        assertThat(instance.getEndpoints()).element(4)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                assertThat(endpoint.getDisplayName()).isEqualTo("Example Inc");
-                assertThat(endpoint.getServerURL()).isEqualTo("http://bitbucket.example.com:8084");
-                assertThat(endpoint.isManageHooks()).isTrue();
-                assertThat(endpoint.getCredentialsId()).isEqualTo("fourth");
-                assertThat(endpoint.getWebhook())
-                    .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                        assertThat(webhook.getEndpointJenkinsRootURL()).isNull();
-                        assertThat(webhook.isManageHooks()).isTrue();
-                        assertThat(webhook.getCredentialsId()).isEqualTo("fourth");
-                    });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
-            });
-
-        assertThat(instance.getEndpoints()).element(5)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                assertThat(endpoint.getDisplayName()).isEqualTo("Example Inc");
-                assertThat(endpoint.getServerURL()).isEqualTo("http://bitbucket.example.com:8085");
-                assertThat(endpoint.isManageHooks()).isTrue();
-                assertThat(endpoint.getCredentialsId()).isEqualTo("fifth");
-                assertThat(endpoint.getWebhook())
-                    .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                        assertThat(webhook.getEndpointJenkinsRootURL()).isNull();
-                        assertThat(webhook.isManageHooks()).isTrue();
-                        assertThat(webhook.getCredentialsId()).isEqualTo("fifth");
-                    });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
-            });
-
-        assertThat(instance.getEndpoints()).element(6)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                assertThat(endpoint.getDisplayName()).isEqualTo("Example Inc");
-                assertThat(endpoint.getServerURL()).isEqualTo("http://bitbucket.example.com:8086");
-                assertThat(endpoint.isManageHooks()).isFalse();
-                assertThat(endpoint.getCredentialsId()).isNull();
-                assertThat(endpoint.getWebhook())
-                    .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                        assertThat(webhook.getEndpointJenkinsRootURL()).isNull();
-                        assertThat(webhook.isManageHooks()).isFalse();
-                        assertThat(webhook.getCredentialsId()).isNull();
-                    });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
-            });
     }
 
     @Test
@@ -812,20 +743,7 @@ class BitbucketEndpointConfigurationTest {
 
         BitbucketEndpointConfiguration instance = BitbucketEndpointConfiguration.get();
 
-        assertThat(instance.getEndpoints()).hasSize(4);
-
-        assertThat(instance.getEndpoints()).element(0)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                assertThat(endpoint.getDisplayName()).isEqualTo("Example Inc");
-                assertThat(endpoint.getServerURL()).isEqualTo("https://bitbucket.example.com");
-                assertThat(endpoint.getWebhook())
-                    .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                        assertThat(webhook.getEndpointJenkinsRootURL()).isNull();
-                        assertThat(webhook.isManageHooks()).isFalse();
-                        assertThat(webhook.getCredentialsId()).isNull();
-                    });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
-            });
+        assertThat(instance.getEndpoints()).hasSize(3);
 
         assertThat(instance.getEndpoints()).element(1)
             .isInstanceOfSatisfying(BitbucketCloudEndpoint.class, endpoint -> {
@@ -857,19 +775,6 @@ class BitbucketEndpointConfigurationTest {
                     assertThat(webhook.getCredentialsId()).isEqualTo("admin.basic.credentials");
                     assertThat(webhook.isEnableHookSignature()).isTrue();
                     assertThat(webhook.getHookSignatureCredentialsId()).isEqualTo("datacenter.hook.signature");
-                });
-                assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
-            });
-
-        assertThat(instance.getEndpoints()).element(3)
-            .isInstanceOfSatisfying(BitbucketServerEndpoint.class, endpoint -> {
-                assertThat(endpoint.getDisplayName()).isEqualTo("server ngix");
-                assertThat(endpoint.getServerURL()).isEqualTo("https://localhost:1443/bitbucket");
-                assertThat(endpoint.getWebhook())
-                .isInstanceOfSatisfying(PluginWebhookConfiguration.class, webhook -> {
-                    assertThat(webhook.getEndpointJenkinsRootURL()).isEqualTo("http://host.docker.internal:8090/jenkins/");
-                    assertThat(webhook.isManageHooks()).isTrue();
-                    assertThat(webhook.getCredentialsId()).isEqualTo("datacenter.certificate.credentials");
                 });
                 assertThat(endpoint.getServerVersion()).isEqualTo(BitbucketServerVersion.getMinSupportedVersion().name());
             });

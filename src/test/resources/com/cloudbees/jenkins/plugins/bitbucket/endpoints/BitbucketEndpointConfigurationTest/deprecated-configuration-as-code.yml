@@ -31,22 +31,6 @@ unclassified:
         webhookImplementation: NATIVE
     - bitbucketServerEndpoint:
         displayName: "Example Inc"
-        manageHooks: true
-        credentialsId: "fourth"
-        serverUrl: "http://bitbucket.example.com:8084"
-        callCanMerge: false
-        callChanges: false
-        webhookImplementation: PLUGIN
-    - bitbucketServerEndpoint:
-        displayName: "Example Inc"
-        manageHooks: true
-        credentialsId: "fifth"
-        serverUrl: "http://bitbucket.example.com:8085"
-        callCanMerge: false
-        webhookImplementation: PLUGIN
-        callChanges: true
-    - bitbucketServerEndpoint:
-        displayName: "Example Inc"
         serverUrl: "http://bitbucket.example.com:8086"
         manageHooks: false
         callCanMerge: false

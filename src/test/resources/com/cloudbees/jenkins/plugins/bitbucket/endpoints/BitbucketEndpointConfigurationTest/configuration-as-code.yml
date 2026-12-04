@@ -27,11 +27,3 @@ unclassified:
             endpointJenkinsRootURL: "http://host.docker.internal:8090/jenkins/"
             hookSignatureCredentialsId: "datacenter.hook.signature"
             manageHooks: true
-    - bitbucketServerEndpoint:
-        displayName: "server ngix"
-        serverURL: "https://localhost:1443/bitbucket"
-        webhook:
-          pluginWebhook:
-            credentialsId: "datacenter.certificate.credentials"
-            endpointJenkinsRootURL: "http://host.docker.internal:8090/jenkins/"
-            manageHooks: true
