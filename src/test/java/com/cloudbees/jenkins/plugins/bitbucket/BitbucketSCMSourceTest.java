@@ -65,6 +65,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
+import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
@@ -75,6 +76,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @WithJenkins
@@ -157,6 +160,27 @@ class BitbucketSCMSourceTest {
         assertThat(gitExtension.getProjectKey()).isEqualTo("PUB");
         assertThat(gitExtension.getServerURL()).isEqualTo(instance.getServerUrl());
         assertThat(gitExtension.getRepository()).isEqualTo("test-repo");
+    }
+
+    @Issue("JENKINS-76597")
+    @Test
+    void build_fetches_the_repository_once_for_the_project_key() throws Exception {
+        BranchSCMHead head = new BranchSCMHead("master");
+        BitbucketCloudPullRequestCommit commit = new BitbucketCloudPullRequestCommit();
+        commit.setHash("046d9a3c1532acf4cf08fe93235c00e4d673c1d2");
+        commit.setDate(new Date());
+
+        BitbucketSCMSource instance = new BitbucketSCMSource("amuniz", "test-repo");
+        BitbucketApi client = spy(BitbucketIntegrationClientFactory.getApiMockClient(instance.getServerUrl()));
+        BitbucketMockApiFactory.add(instance.getServerUrl(), client);
+
+        // a pipeline whose stages run on different agents checks out `scm`, and so calls build(), once per stage
+        for (int i = 0; i < 3; i++) {
+            GitSCM gitSCM = (GitSCM) instance.build(head, new BitbucketGitSCMRevision(head, commit));
+            assertThat(gitSCM.getExtensions().get(BitbucketEnvVarExtension.class).getProjectKey()).isEqualTo("PUB");
+        }
+        // the clone links lookup of the first build also gives the project key
+        verify(client, times(1)).getRepository();
     }
 
     @Test
