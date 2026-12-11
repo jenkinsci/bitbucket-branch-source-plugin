@@ -83,15 +83,17 @@ final class ServerPushEvent extends AbstractNativeServerSCMHeadEvent<Collection<
         private final String refId;
         @CheckForNull
         private final String credentialsId;
+        private final boolean withIncoming;
 
-        CacheKey(BitbucketSCMSource src, NativeServerChange change) {
+        CacheKey(BitbucketSCMSource src, NativeServerChange change, boolean withIncoming) {
             this.refId = requireNonNull(change.getRefId());
             this.credentialsId = src.getCredentialsId();
+            this.withIncoming = withIncoming;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(credentialsId, refId);
+            return Objects.hash(credentialsId, refId, withIncoming);
         }
 
         @Override
@@ -101,7 +103,8 @@ final class ServerPushEvent extends AbstractNativeServerSCMHeadEvent<Collection<
             }
 
             if (obj instanceof CacheKey cacheKey) {
-                return Objects.equals(credentialsId, cacheKey.credentialsId) && Objects.equals(refId, cacheKey.refId);
+                return Objects.equals(credentialsId, cacheKey.credentialsId) && Objects.equals(refId, cacheKey.refId)
+                    && withIncoming == cacheKey.withIncoming;
             }
 
             return false;
@@ -284,18 +287,25 @@ final class ServerPushEvent extends AbstractNativeServerSCMHeadEvent<Collection<
 
     private Map<String, BitbucketServerPullRequest> getPullRequests(BitbucketSCMSource src, NativeServerChange change) {
         Map<String, BitbucketServerPullRequest> pullRequests;
-        final CacheKey cacheKey = new CacheKey(src, change);
+        final boolean withIncoming = buildsMergeResult(src);
+        final CacheKey cacheKey = new CacheKey(src, change, withIncoming);
         synchronized (cachedPullRequests) {
             pullRequests = cachedPullRequests.get(cacheKey);
             if (pullRequests == null) {
-                cachedPullRequests.put(cacheKey, pullRequests = loadPullRequests(src, change));
+                cachedPullRequests.put(cacheKey, pullRequests = loadPullRequests(src, change, withIncoming));
             }
         }
 
         return pullRequests;
     }
 
-    private Map<String, BitbucketServerPullRequest> loadPullRequests(BitbucketSCMSource src, NativeServerChange change) {
+    private boolean buildsMergeResult(BitbucketSCMSource src) {
+        final BitbucketSCMSourceContext ctx = contextOf(src);
+        return ctx.originPRStrategies().contains(ChangeRequestCheckoutStrategy.MERGE)
+            || ctx.forkPRStrategies().contains(ChangeRequestCheckoutStrategy.MERGE);
+    }
+
+    private Map<String, BitbucketServerPullRequest> loadPullRequests(BitbucketSCMSource src, NativeServerChange change, boolean withIncoming) {
         final BitbucketServerRepository eventRepo = repository;
         final Map<String, BitbucketServerPullRequest> pullRequests = new HashMap<>();
 
@@ -311,14 +321,16 @@ final class ServerPushEvent extends AbstractNativeServerSCMHeadEvent<Collection<
                 LOGGER.log(Level.WARNING, "Failed to retrieve outgoing Pull Requests from Bitbucket", e);
             }
 
-            try {
-                for (final BitbucketServerPullRequest pullRequest : api.getIncomingOpenPullRequests(change.getRefId())) {
-                    pullRequests.put(pullRequest.getId(), pullRequest);
+            if (withIncoming) {
+                try {
+                    for (final BitbucketServerPullRequest pullRequest : api.getIncomingOpenPullRequests(change.getRefId())) {
+                        pullRequests.put(pullRequest.getId(), pullRequest);
+                    }
+                } catch (final FileNotFoundException e) {
+                    throw e;
+                } catch (IOException | RuntimeException e) {
+                    LOGGER.log(Level.WARNING, "Failed to retrieve incoming Pull Requests from Bitbucket", e);
                 }
-            } catch (final FileNotFoundException e) {
-                throw e;
-            } catch (IOException | RuntimeException e) {
-                LOGGER.log(Level.WARNING, "Failed to retrieve incoming Pull Requests from Bitbucket", e);
             }
         } catch (FileNotFoundException e) {
             LOGGER.log(Level.INFO, "No such Repository on Bitbucket: {0}", e.getMessage());
