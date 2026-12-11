@@ -67,7 +67,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @WithJenkins
-class ServerPushEventPullRequestsTest {
+class ServerPushEventTest {
 
     private static final String SERVER_URL = "http://localhost:7990";
     private static final String PUSHED_REF = "refs/heads/main";
@@ -77,8 +77,6 @@ class ServerPushEventPullRequestsTest {
 
     private ServerPushEvent event;
     private BitbucketServerAPIClient api;
-    private BitbucketServerPullRequest outgoing;
-    private BitbucketServerPullRequest incoming;
 
     @BeforeAll
     static void init(JenkinsRule rule) {
@@ -98,11 +96,9 @@ class ServerPushEventPullRequestsTest {
         processor.process(HookEventType.SERVER_REFS_CHANGED.getKey(), loadResource("pushPayload.json"), Collections.emptyMap(), endpoint);
         assertThat(event).isNotNull();
 
-        outgoing = pullRequest("1");
-        incoming = pullRequest("2");
         api = mock(BitbucketServerAPIClient.class);
-        when(api.getOutgoingOpenPullRequests(anyString())).thenReturn(List.of(outgoing));
-        when(api.getIncomingOpenPullRequests(anyString())).thenReturn(List.of(incoming));
+        when(api.getOutgoingOpenPullRequests(anyString())).thenReturn(List.of(pullRequest("1")));
+        when(api.getIncomingOpenPullRequests(anyString())).thenReturn(List.of(pullRequest("2")));
         BitbucketMockApiFactory.add(SERVER_URL, api);
     }
 
