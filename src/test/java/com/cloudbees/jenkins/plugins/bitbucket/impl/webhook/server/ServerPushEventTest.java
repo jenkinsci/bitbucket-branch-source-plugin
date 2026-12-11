@@ -80,7 +80,7 @@ class ServerPushEventTest {
 
     @BeforeAll
     static void init(JenkinsRule rule) {
-        ServerPushEventPullRequestsTest.rule = rule;
+        ServerPushEventTest.rule = rule;
     }
 
     @BeforeEach
