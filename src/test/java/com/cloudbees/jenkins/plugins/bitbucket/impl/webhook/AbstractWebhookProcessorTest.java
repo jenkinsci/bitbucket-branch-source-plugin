@@ -85,6 +85,7 @@ class AbstractWebhookProcessorTest {
         assertThat(sut.getEventType(headers, parameters)).isEqualTo("pullrequest:created");
     }
 
+    @Test
     void test_getServerURL_header() throws Exception {
         Map<String, String> headers = new HashMap<>();
         MultiValuedMap<String, String> parameters = new ArrayListValuedHashMap<>();
