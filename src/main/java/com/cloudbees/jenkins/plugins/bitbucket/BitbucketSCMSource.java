@@ -380,7 +380,7 @@ public class BitbucketSCMSource extends SCMSource {
                     request.setPullRequests(getBitbucketPullRequestsFromEvent(client, event, listener));
                 }
                 // Search pull requests
-                retrievePullRequests(request);
+                retrievePullRequests(request, event instanceof HasPullRequests);
             }
             if (request.isFetchBranches() && !request.isComplete()) {
                 if (event instanceof HasBranches) {
@@ -445,7 +445,11 @@ public class BitbucketSCMSource extends SCMSource {
         return initializedBranches;
     }
 
-    private void retrievePullRequests(final BitbucketSCMSourceRequest request) throws IOException, InterruptedException {
+    /**
+     * @param request       the request to serve
+     * @param onlyFromEvent {@code true} when the request has only the pull requests of an event, not all the open ones
+     */
+    private void retrievePullRequests(final BitbucketSCMSourceRequest request, boolean onlyFromEvent) throws IOException, InterruptedException {
         final String fullName = repoOwner + "/" + repository;
 
         @SuppressWarnings("serial")
@@ -561,8 +565,11 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         request.listener().getLogger().format("%n  %d pull requests were processed%n", count);
-        getPullRequestTitleCache().keySet().retainAll(livePRs);
-        getPullRequestContributorCache().keySet().retainAll(livePRs);
+        if (!onlyFromEvent) {
+            // the pull requests that are not in the list are closed
+            getPullRequestTitleCache().keySet().retainAll(livePRs);
+            getPullRequestContributorCache().keySet().retainAll(livePRs);
+        }
     }
 
     private void retrieveBranches(final BitbucketSCMSourceRequest request) throws IOException, InterruptedException {
@@ -1001,7 +1008,7 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         if (head instanceof PullRequestSCMHead prHead) {
-            title = getPullRequestTitleCache().get(prHead.getId());
+            title = getPullRequestTitleCache().getOrDefault(prHead.getId(), prHead.getTitle());
             ContributorMetadataAction contributor = getPullRequestContributorCache().get(prHead.getId());
             if (contributor != null) {
                 result.add(contributor);

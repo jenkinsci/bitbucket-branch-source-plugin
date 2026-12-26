@@ -44,6 +44,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.test.util.BitbucketClientMockUtil
 import com.cloudbees.jenkins.plugins.bitbucket.trait.ForkPullRequestDiscoveryTrait;
 import com.cloudbees.jenkins.plugins.bitbucket.trait.ForkPullRequestDiscoveryTrait.TrustEveryone;
 import edu.umd.cs.findbugs.annotations.NonNull;
+import hudson.model.Action;
 import hudson.model.Items;
 import hudson.model.TaskListener;
 import hudson.scm.SCM;
@@ -60,10 +61,13 @@ import jenkins.scm.api.SCMNavigator;
 import jenkins.scm.api.SCMRevision;
 import jenkins.scm.api.SCMSource;
 import jenkins.scm.api.SCMSourceCriteria;
+import jenkins.scm.api.metadata.ContributorMetadataAction;
+import jenkins.scm.api.metadata.ObjectMetadataAction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.mockito.Mock;
@@ -75,6 +79,7 @@ import org.mockito.quality.Strictness;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -307,6 +312,58 @@ class BitbucketSCMSourceRetrieveTest {
         verify(client, never()).getPullRequests();
         // The event is a HasTags, so this call should be skipped in favor of getting tags from the event itself
         verify(client, never()).getTags();
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/bitbucket-branch-source-plugin/issues/1766")
+    void events_keep_title_and_contributor_of_the_other_pull_requests() throws Exception {
+        BitbucketSCMSource instance = load("retrieve_prs_test_cloud");
+        BitbucketCloudApiClient client = BitbucketClientMockUtils.getAPIClientMock(true, false);
+        BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
+        when(pullRequest.getTitle()).thenReturn("Fix the build");
+        when(pullRequest.getAuthorIdentifier()).thenReturn("acme");
+        doReturn(List.of(pullRequest)).when(client).getPullRequests();
+
+        dryRun(instance, null, client);
+        PullRequestSCMHead head = pullRequestHead();
+        // for example a push, it has no pull requests
+        dryRun(instance, new HeadEvent(Collections.emptyList(), Collections.emptyList()), client);
+
+        List<Action> actions = instance.retrieveActions(head, null, TaskListener.NULL);
+        assertThat(actions)
+            .filteredOn(ObjectMetadataAction.class::isInstance)
+            .extracting(action -> ((ObjectMetadataAction) action).getObjectDisplayName())
+            .containsExactly("Fix the build");
+        assertThat(actions)
+            .filteredOn(ContributorMetadataAction.class::isInstance)
+            .extracting(action -> ((ContributorMetadataAction) action).getContributor())
+            .containsExactly("acme");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/bitbucket-branch-source-plugin/issues/1766")
+    void title_of_the_head_is_used_when_the_pull_request_was_not_retrieved() throws Exception {
+        BitbucketSCMSource instance = load("retrieve_prs_test_cloud");
+        BitbucketCloudApiClient client = BitbucketClientMockUtils.getAPIClientMock(true, false);
+        BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
+        when(pullRequest.getTitle()).thenReturn("Fix the build");
+        dryRun(instance, new HeadEvent(List.of(pullRequest), Collections.emptyList()), client);
+
+        // the caches are empty after a restart
+        BitbucketSCMSource restarted = load("retrieve_prs_test_cloud");
+
+        assertThat(restarted.retrieveActions(pullRequestHead(), null, TaskListener.NULL))
+            .filteredOn(ObjectMetadataAction.class::isInstance)
+            .extracting(action -> ((ObjectMetadataAction) action).getObjectDisplayName())
+            .containsExactly("Fix the build");
+    }
+
+    private PullRequestSCMHead pullRequestHead() {
+        return headObserver.result().keySet().stream()
+            .filter(PullRequestSCMHead.class::isInstance)
+            .map(PullRequestSCMHead.class::cast)
+            .findFirst()
+            .orElseThrow();
     }
 
     /*
