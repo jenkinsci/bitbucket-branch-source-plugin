@@ -42,6 +42,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.api.HasPullRequests;
 import com.cloudbees.jenkins.plugins.bitbucket.api.HasTags;
 import com.cloudbees.jenkins.plugins.bitbucket.api.PullRequestBranchType;
 import com.cloudbees.jenkins.plugins.bitbucket.api.endpoint.BitbucketEndpointProvider;
+import com.cloudbees.jenkins.plugins.bitbucket.client.Cache;
 import com.cloudbees.jenkins.plugins.bitbucket.client.repository.UserRoleInRepository;
 import com.cloudbees.jenkins.plugins.bitbucket.endpoints.BitbucketEndpointConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.avatars.BitbucketRepoAvatarMetadataAction;
@@ -97,7 +98,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -211,12 +213,12 @@ public class BitbucketSCMSource extends SCMSource {
      * The cache of pull request titles for each open PR.
      */
     @CheckForNull
-    private transient /*effectively final*/ Map<String, String> pullRequestTitleCache;
+    private transient Cache<String, String> pullRequestTitleCache;
     /**
      * The cache of pull request contributors for each open PR.
      */
     @CheckForNull
-    private transient /*effectively final*/ Map<String, ContributorMetadataAction> pullRequestContributorCache;
+    private transient Cache<String, ContributorMetadataAction> pullRequestContributorCache;
     /**
      * The cache of the primary clone links.
      */
@@ -463,7 +465,6 @@ public class BitbucketSCMSource extends SCMSource {
         }
 
         request.listener().getLogger().printf("Looking up %s for pull requests%n", fullName);
-        final Set<String> livePRs = new HashSet<>();
         int count = 0;
         Map<Boolean, Set<ChangeRequestCheckoutStrategy>> strategies = request.getPRStrategies();
         for (final BitbucketPullRequest pull : request.getPullRequests()) {
@@ -487,10 +488,12 @@ public class BitbucketSCMSource extends SCMSource {
                         pullRepository)
                     : null;
             count++;
-            livePRs.add(pull.getId());
-            getPullRequestTitleCache().put(pull.getId(), StringUtils.defaultString(pull.getTitle()));
-            getPullRequestContributorCache().put(pull.getId(),
-                    new ContributorMetadataAction(pull.getAuthorIdentifier(), pull.getAuthorLogin(), pull.getAuthorEmail()));
+            try {
+                getPullRequestTitleCache().get(pull.getId(), () -> StringUtils.defaultString(pull.getTitle()));
+                getPullRequestContributorCache().get(pull.getId(), () -> new ContributorMetadataAction(pull.getAuthorIdentifier(), pull.getAuthorLogin(), pull.getAuthorEmail()));
+            } catch (ExecutionException e) {
+                // should never happens
+            }
             try {
                 // We store resolved hashes here so to avoid resolving the commits multiple times
                 for (final ChangeRequestCheckoutStrategy strategy : strategies.get(fork)) {
@@ -561,8 +564,6 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         request.listener().getLogger().format("%n  %d pull requests were processed%n", count);
-        getPullRequestTitleCache().keySet().retainAll(livePRs);
-        getPullRequestContributorCache().keySet().retainAll(livePRs);
     }
 
     private void retrieveBranches(final BitbucketSCMSourceRequest request) throws IOException, InterruptedException {
@@ -1001,8 +1002,8 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         if (head instanceof PullRequestSCMHead prHead) {
-            title = getPullRequestTitleCache().get(prHead.getId());
-            ContributorMetadataAction contributor = getPullRequestContributorCache().get(prHead.getId());
+            title = getPullRequestTitleCache().lookup(prHead.getId());
+            ContributorMetadataAction contributor = getPullRequestContributorCache().lookup(prHead.getId());
             if (contributor != null) {
                 result.add(contributor);
             }
@@ -1025,17 +1026,17 @@ public class BitbucketSCMSource extends SCMSource {
     }
 
     @NonNull
-    private synchronized Map<String, String> getPullRequestTitleCache() {
+    private synchronized Cache<String, String> getPullRequestTitleCache() {
         if (pullRequestTitleCache == null) {
-            pullRequestTitleCache = new ConcurrentHashMap<>();
+            pullRequestTitleCache = new Cache<String, String>(1, TimeUnit.HOURS, 1000);
         }
         return pullRequestTitleCache;
     }
 
     @NonNull
-    private synchronized Map<String, ContributorMetadataAction> getPullRequestContributorCache() {
+    private synchronized Cache<String, ContributorMetadataAction> getPullRequestContributorCache() {
         if (pullRequestContributorCache == null) {
-            pullRequestContributorCache = new ConcurrentHashMap<>();
+            pullRequestContributorCache = new Cache<String, ContributorMetadataAction>(1, TimeUnit.HOURS, 1000);
         }
         return pullRequestContributorCache;
     }

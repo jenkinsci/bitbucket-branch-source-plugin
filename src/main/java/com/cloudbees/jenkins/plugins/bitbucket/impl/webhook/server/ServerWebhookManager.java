@@ -30,7 +30,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.api.endpoint.BitbucketEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.client.Cache;
 import com.cloudbees.jenkins.plugins.bitbucket.hooks.HookEventType;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedCallable;
+import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedSupplier;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.util.BitbucketApiUtils;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.util.JsonParser;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.webhook.AbstractWebhookManager;
@@ -119,7 +119,7 @@ public class ServerWebhookManager extends AbstractWebhookManager<ServerWebhookCo
                 .set("limit", 200)
                 .expand();
 
-        ICheckedCallable<List<BitbucketWebHook>, IOException> request = () -> {
+        ICheckedSupplier<List<BitbucketWebHook>, IOException> request = () -> {
             TypeReference<BitbucketServerPage<BitbucketServerWebhook>> type = new TypeReference<BitbucketServerPage<BitbucketServerWebhook>>(){};
             return JsonParser.toJava(client.get(url), type)
                     .getValues().stream()
@@ -140,7 +140,7 @@ public class ServerWebhookManager extends AbstractWebhookManager<ServerWebhookCo
                 }
             }
         } else {
-            return request.call();
+            return request.get();
         }
     }
 

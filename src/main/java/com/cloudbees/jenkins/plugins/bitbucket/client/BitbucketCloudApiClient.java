@@ -47,7 +47,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.client.repository.UserRoleInRepos
 import com.cloudbees.jenkins.plugins.bitbucket.filesystem.BitbucketSCMFile;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.buildstatus.CloudBuildStatusNotifier;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.client.AbstractBitbucketApi;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedCallable;
+import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedSupplier;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.credentials.BitbucketAccessTokenAuthenticator;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.credentials.BitbucketMultiCredentialsAuthenticator;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.credentials.BitbucketOAuthAuthenticator;
@@ -432,7 +432,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
             .set("hash", hash)
             .expand();
 
-        ICheckedCallable<BitbucketCloudCommit, IOException> request = () -> {
+        ICheckedSupplier<BitbucketCloudCommit, IOException> request = () -> {
             try {
                 return getRequestAs(url, BitbucketCloudCommit.class);
             } catch (FileNotFoundException e) {
@@ -452,7 +452,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
                 }
             }
         } else {
-            return request.call();
+            return request.get();
         }
     }
 
@@ -568,7 +568,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
                 .set("owner", owner)
                 .expand();
 
-        ICheckedCallable<BitbucketTeam, IOException> request = () -> {
+        ICheckedSupplier<BitbucketTeam, IOException> request = () -> {
             try {
                 return getRequestAs(url, BitbucketCloudWorkspace.class);
             } catch (FileNotFoundException e) {
@@ -580,7 +580,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
             if (enableCache) {
                 return cachedTeam.get(owner, request);
             } else {
-                return request.call();
+                return request.get();
             }
         } catch (Exception ex) {
             return null;
@@ -678,7 +678,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
         }
         String url = template.expand();
 
-        ICheckedCallable<List<BitbucketCloudRepository>, IOException> request = () -> {
+        ICheckedSupplier<List<BitbucketCloudRepository>, IOException> request = () -> {
             List<BitbucketCloudRepository> repositories = getPagedRequest(url, BitbucketCloudRepository.class, enablePaging);
             repositories.sort(Comparator.comparing(BitbucketCloudRepository::getRepositoryName));
             return repositories;
@@ -695,7 +695,7 @@ public class BitbucketCloudApiClient extends AbstractBitbucketApi implements Bit
                 }
             }
         } else {
-            return request.call();
+            return request.get();
         }
     }
 

@@ -23,7 +23,7 @@
  */
 package com.cloudbees.jenkins.plugins.bitbucket.client;
 
-import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedCallable;
+import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedSupplier;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,31 +52,47 @@ public class Cache<K, V> {
         this.entries = new LimitedMap<>(maxEntries);
     }
 
-    public synchronized <E extends Exception> V get(final K key, final ICheckedCallable<V, E> request) throws ExecutionException {
-        if (isExpired(key)) {
-            doRemove(key);
-        }
+    public synchronized <E extends Exception> V get(final K key, final ICheckedSupplier<V, E> supplier) throws ExecutionException {
+        synchronized (entries) {
+            if (isExpired(key)) {
+                doRemove(key);
+            }
 
-        if (entries.containsKey(key)) {
-            return entries.get(key).value;
-        }
+            if (entries.containsKey(key)) {
+                return entries.get(key).value;
+            }
 
-        V result;
-        try {
-            result = request.call();
-        } catch (final Exception e) {
-            throw new ExecutionException("Cannot load value for key: " + key, e);
-        }
+            V result;
+            try {
+                result = supplier.get();
+            } catch (final Exception e) {
+                throw new ExecutionException("Cannot load value for key: " + key, e);
+            }
 
-        return doPut(key, result);
+            return doPut(key, result);
+        }
+    }
+
+    public V lookup(final K key) {
+        synchronized (entries) {
+            if (!isExpired(key)) {
+                return entries.get(key).value;
+            } else {
+                return null;
+            }
+        }
     }
 
     public void evictAll() {
-        entries.clear();
+        synchronized (entries) {
+            entries.clear();
+        }
     }
 
     public void evict(@NonNull String key) {
-        entries.remove(key);
+        synchronized (entries) {
+            entries.remove(key);
+        }
     }
 
     public int size() {
