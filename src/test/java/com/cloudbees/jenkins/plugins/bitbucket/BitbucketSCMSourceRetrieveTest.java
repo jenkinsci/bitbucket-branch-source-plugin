@@ -32,6 +32,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestDestinati
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestEvent;
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestSource;
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketRepository;
+import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketRequestException;
 import com.cloudbees.jenkins.plugins.bitbucket.api.HasPullRequests;
 import com.cloudbees.jenkins.plugins.bitbucket.api.HasTags;
 import com.cloudbees.jenkins.plugins.bitbucket.client.BitbucketCloudApiClient;
@@ -329,33 +330,53 @@ class BitbucketSCMSourceRetrieveTest {
         // for example a push, it has no pull requests
         dryRun(instance, new HeadEvent(Collections.emptyList(), Collections.emptyList()), client);
 
-        List<Action> actions = instance.retrieveActions(head, null, TaskListener.NULL);
-        assertThat(actions)
-            .filteredOn(ObjectMetadataAction.class::isInstance)
-            .extracting(action -> ((ObjectMetadataAction) action).getObjectDisplayName())
-            .containsExactly("Fix the build");
-        assertThat(actions)
-            .filteredOn(ContributorMetadataAction.class::isInstance)
-            .extracting(action -> ((ContributorMetadataAction) action).getContributor())
-            .containsExactly("acme");
+        assertTitleAndContributor(instance.retrieveActions(head, null, TaskListener.NULL), "Fix the build", "acme");
     }
 
     @Test
     @Issue("https://github.com/jenkinsci/bitbucket-branch-source-plugin/issues/1766")
-    void title_of_the_head_is_used_when_the_pull_request_was_not_retrieved() throws Exception {
+    void title_and_contributor_are_read_after_a_restart() throws Exception {
+        BitbucketSCMSource instance = load("retrieve_prs_test_cloud");
+        BitbucketCloudApiClient client = BitbucketClientMockUtils.getAPIClientMock(true, false);
+        BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
+        when(pullRequest.getTitle()).thenReturn("Fix the build");
+        when(pullRequest.getAuthorIdentifier()).thenReturn("acme");
+        dryRun(instance, new HeadEvent(List.of(pullRequest), Collections.emptyList()), client);
+
+        // the caches are empty after a restart
+        BitbucketSCMSource restarted = load("retrieve_prs_test_cloud");
+
+        assertTitleAndContributor(restarted.retrieveActions(pullRequestHead(), null, TaskListener.NULL), "Fix the build", "acme");
+    }
+
+    @Test
+    void title_and_contributor_are_both_missing_when_the_pull_request_can_not_be_read() throws Exception {
         BitbucketSCMSource instance = load("retrieve_prs_test_cloud");
         BitbucketCloudApiClient client = BitbucketClientMockUtils.getAPIClientMock(true, false);
         BitbucketMockApiFactory.add(BitbucketCloudEndpoint.SERVER_URL, client);
         when(pullRequest.getTitle()).thenReturn("Fix the build");
         dryRun(instance, new HeadEvent(List.of(pullRequest), Collections.emptyList()), client);
 
-        // the caches are empty after a restart
         BitbucketSCMSource restarted = load("retrieve_prs_test_cloud");
+        when(client.getPullRequestById(PR_ID)).thenThrow(new BitbucketRequestException(404, "not found"));
 
-        assertThat(restarted.retrieveActions(pullRequestHead(), null, TaskListener.NULL))
+        List<Action> actions = restarted.retrieveActions(pullRequestHead(), null, TaskListener.NULL);
+        assertThat(actions).noneMatch(ContributorMetadataAction.class::isInstance);
+        assertThat(actions)
             .filteredOn(ObjectMetadataAction.class::isInstance)
             .extracting(action -> ((ObjectMetadataAction) action).getObjectDisplayName())
-            .containsExactly("Fix the build");
+            .containsOnlyNulls();
+    }
+
+    private static void assertTitleAndContributor(List<Action> actions, String title, String contributor) {
+        assertThat(actions)
+            .filteredOn(ObjectMetadataAction.class::isInstance)
+            .extracting(action -> ((ObjectMetadataAction) action).getObjectDisplayName())
+            .containsExactly(title);
+        assertThat(actions)
+            .filteredOn(ContributorMetadataAction.class::isInstance)
+            .extracting(action -> ((ContributorMetadataAction) action).getContributor())
+            .containsExactly(contributor);
     }
 
     private PullRequestSCMHead pullRequestHead() {

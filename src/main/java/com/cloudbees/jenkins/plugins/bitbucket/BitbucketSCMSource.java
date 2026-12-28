@@ -380,7 +380,7 @@ public class BitbucketSCMSource extends SCMSource {
                     request.setPullRequests(getBitbucketPullRequestsFromEvent(client, event, listener));
                 }
                 // Search pull requests
-                retrievePullRequests(request, event instanceof HasPullRequests);
+                retrievePullRequests(request);
             }
             if (request.isFetchBranches() && !request.isComplete()) {
                 if (event instanceof HasBranches) {
@@ -445,11 +445,7 @@ public class BitbucketSCMSource extends SCMSource {
         return initializedBranches;
     }
 
-    /**
-     * @param request       the request to serve
-     * @param onlyFromEvent {@code true} when the request has only the pull requests of an event, not all the open ones
-     */
-    private void retrievePullRequests(final BitbucketSCMSourceRequest request, boolean onlyFromEvent) throws IOException, InterruptedException {
+    private void retrievePullRequests(final BitbucketSCMSourceRequest request) throws IOException, InterruptedException {
         final String fullName = repoOwner + "/" + repository;
 
         @SuppressWarnings("serial")
@@ -493,8 +489,7 @@ public class BitbucketSCMSource extends SCMSource {
             count++;
             livePRs.add(pull.getId());
             getPullRequestTitleCache().put(pull.getId(), StringUtils.defaultString(pull.getTitle()));
-            getPullRequestContributorCache().put(pull.getId(),
-                    new ContributorMetadataAction(pull.getAuthorIdentifier(), pull.getAuthorLogin(), pull.getAuthorEmail()));
+            getPullRequestContributorCache().put(pull.getId(), contributorOf(pull));
             try {
                 // We store resolved hashes here so to avoid resolving the commits multiple times
                 for (final ChangeRequestCheckoutStrategy strategy : strategies.get(fork)) {
@@ -565,11 +560,8 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         request.listener().getLogger().format("%n  %d pull requests were processed%n", count);
-        if (!onlyFromEvent) {
-            // the pull requests that are not in the list are closed
-            getPullRequestTitleCache().keySet().retainAll(livePRs);
-            getPullRequestContributorCache().keySet().retainAll(livePRs);
-        }
+        getPullRequestTitleCache().keySet().retainAll(livePRs);
+        getPullRequestContributorCache().keySet().retainAll(livePRs);
     }
 
     private void retrieveBranches(final BitbucketSCMSourceRequest request) throws IOException, InterruptedException {
@@ -1008,8 +1000,20 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         if (head instanceof PullRequestSCMHead prHead) {
-            title = getPullRequestTitleCache().getOrDefault(prHead.getId(), prHead.getTitle());
+            title = getPullRequestTitleCache().get(prHead.getId());
             ContributorMetadataAction contributor = getPullRequestContributorCache().get(prHead.getId());
+            if (title == null || contributor == null) {
+                // an event keeps only its own pull requests in the caches, and they are empty after a restart
+                try (BitbucketApi client = buildBitbucketClient()) {
+                    BitbucketPullRequest pull = client.getPullRequestById(Integer.parseInt(prHead.getId()));
+                    title = StringUtils.defaultString(pull.getTitle());
+                    contributor = contributorOf(pull);
+                } catch (IOException e) {
+                    listener.getLogger().format("Could not read the title and the author of PR-%s: %s%n", prHead.getId(), e.getMessage());
+                    title = null;
+                    contributor = null;
+                }
+            }
             if (contributor != null) {
                 result.add(contributor);
             }
@@ -1029,6 +1033,11 @@ public class BitbucketSCMSource extends SCMSource {
             }
         }
         return result;
+    }
+
+    @NonNull
+    private static ContributorMetadataAction contributorOf(@NonNull BitbucketPullRequest pull) {
+        return new ContributorMetadataAction(pull.getAuthorIdentifier(), pull.getAuthorLogin(), pull.getAuthorEmail());
     }
 
     @NonNull
