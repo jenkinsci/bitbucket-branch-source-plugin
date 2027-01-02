@@ -24,12 +24,12 @@
 package com.cloudbees.jenkins.plugins.bitbucket.impl.client;
 
 @FunctionalInterface
-public interface ICheckedCallable<V, E extends Exception> {
+public interface ICheckedSupplier<V, E extends Exception> {
     /**
      * Computes a result, or throws an exception if unable to do so.
      *
      * @return computed result
      * @throws E if unable to compute a result
      */
-    V call() throws E;
+    V get() throws E;
 }

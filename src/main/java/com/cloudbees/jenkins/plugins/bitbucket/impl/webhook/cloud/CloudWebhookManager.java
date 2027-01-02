@@ -31,7 +31,7 @@ import com.cloudbees.jenkins.plugins.bitbucket.client.BitbucketCloudPage;
 import com.cloudbees.jenkins.plugins.bitbucket.client.Cache;
 import com.cloudbees.jenkins.plugins.bitbucket.client.repository.BitbucketCloudWebhook;
 import com.cloudbees.jenkins.plugins.bitbucket.hooks.HookEventType;
-import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedCallable;
+import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedSupplier;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.endpoint.BitbucketCloudEndpoint;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.util.BitbucketApiUtils;
 import com.cloudbees.jenkins.plugins.bitbucket.impl.util.JsonParser;
@@ -103,7 +103,7 @@ public class CloudWebhookManager extends AbstractWebhookManager<CloudWebhookConf
                 .set("pagelen", 100)
                 .expand();
 
-        ICheckedCallable<List<BitbucketWebHook>, IOException> request = () -> {
+        ICheckedSupplier<List<BitbucketWebHook>, IOException> request = () -> {
             List<BitbucketWebHook> resources = new ArrayList<>();
 
             TypeReference<BitbucketCloudPage<BitbucketCloudWebhook>> type = new TypeReference<BitbucketCloudPage<BitbucketCloudWebhook>>(){};
@@ -133,7 +133,7 @@ public class CloudWebhookManager extends AbstractWebhookManager<CloudWebhookConf
                 }
             }
         } else {
-            return request.call();
+            return request.get();
         }
     }
 

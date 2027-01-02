@@ -23,7 +23,7 @@
  */
 package com.cloudbees.jenkins.plugins.bitbucket.client;
 
-import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedCallable;
+import com.cloudbees.jenkins.plugins.bitbucket.impl.client.ICheckedSupplier;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -40,13 +40,13 @@ class CacheTest {
     void ensure_cache_hit() throws Exception {
         final Cache<String, Long> cache = new Cache<>(5, TimeUnit.HOURS);
         @SuppressWarnings("unchecked")
-        final ICheckedCallable<Long, Exception> callable = mock(ICheckedCallable.class);
-        when(callable.call()).thenReturn(1L);
+        final ICheckedSupplier<Long, Exception> callable = mock(ICheckedSupplier.class);
+        when(callable.get()).thenReturn(1L);
 
         assertThat(cache.get("a key", callable)).isEqualTo(1L);
         assertThat(cache.get("a key", callable)).isEqualTo(1L);
 
-        verify(callable).call();
+        verify(callable).get();
         verifyNoMoreInteractions(callable);
     }
 
@@ -54,14 +54,14 @@ class CacheTest {
     void ensure_expiration_works() throws Exception {
         final Cache<String, Long> cache = new Cache<>(1, TimeUnit.NANOSECONDS);
         @SuppressWarnings("unchecked")
-        final ICheckedCallable<Long, Exception> callable = mock(ICheckedCallable.class);
-        when(callable.call()).thenReturn(1L);
+        final ICheckedSupplier<Long, Exception> callable = mock(ICheckedSupplier.class);
+        when(callable.get()).thenReturn(1L);
 
         assertThat(cache.get("a key", callable)).isEqualTo(1L);
         Thread.sleep(200);
         assertThat(cache.get("a key", callable)).isEqualTo(1L);
 
-        verify(callable, times(2)).call();
+        verify(callable, times(2)).get();
         verifyNoMoreInteractions(callable);
     }
 
@@ -69,8 +69,8 @@ class CacheTest {
     void ensure_max_entries_works() throws Exception {
         final Cache<String, Long> cache = new Cache<>(1, TimeUnit.NANOSECONDS, 10);
         @SuppressWarnings("unchecked")
-        final ICheckedCallable<Long, Exception> callable = mock(ICheckedCallable.class);
-        when(callable.call()).thenReturn(1L);
+        final ICheckedSupplier<Long, Exception> callable = mock(ICheckedSupplier.class);
+        when(callable.get()).thenReturn(1L);
 
         for (int i = 0; i < 10; i++) {
             cache.get("key" + i, callable);
